@@ -43,12 +43,19 @@ def test_custom_prefix(monkeypatch):
     monkeypatch.setenv("TEST_OTHER_SETTING", "test_value")
     monkeypatch.setenv("TEST_ONLY_ANNOTATED_INT", "42")
     monkeypatch.setenv("TEST_ONLY_ANNOTATED_LIST", "[1, 2, 3]")
+    monkeypatch.setenv("TEST_ONLY_ANNOTATED_LITERAL_NONE", "None")
+    monkeypatch.setenv("TEST_ONLY_ANNOTATED_LITERAL_NONE_OR_A", "None")
+    monkeypatch.setenv("TEST_ONLY_ANNOTATED_OPTIONAL_INT", "None")
     new_settings = Settings()
     assert new_settings._env_prefix == "TEST_"
     assert new_settings.DEBUG is True
     assert new_settings.DATABASE_URL == "sqlite:///db.sqlite3"
     assert new_settings.OTHER_SETTING == "test_value"
     assert new_settings.ONLY_ANNOTATED_INT == 42
+    assert new_settings.ONLY_ANNOTATED_LIST == [1, 2, 3]
+    assert new_settings.ONLY_ANNOTATED_LITERAL_NONE is None
+    assert new_settings.ONLY_ANNOTATED_LITERAL_NONE_OR_A is None
+    assert new_settings.ONLY_ANNOTATED_OPTIONAL_INT is None
 
 
 # Test basic settings initialization
@@ -240,13 +247,21 @@ def test_env_var_overrides_collections(monkeypatch):
 
 # Test environment variable overrides - special types
 def test_env_var_overrides_special_types(monkeypatch):
-    monkeypatch.setenv("PYTTING_NONE_VALUE", "some_value")
+    monkeypatch.setenv("PYTTING_NONE_VALUE", "None")
     monkeypatch.setenv("PYTTING_SOME_UNION_TYPE", "some_other_str")
     monkeypatch.setenv("PYTTING_SOME_DECIMAL", "2.0")
 
-    assert settings.NONE_VALUE == "some_value"
+    assert settings.NONE_VALUE is None
     assert settings.SOME_UNION_TYPE == "some_other_str"
     assert settings.SOME_DECIMAL == Decimal("2.0")
+
+
+def test_env_var_overrides_none_values(monkeypatch):
+    monkeypatch.setenv("PYTTING_SOME_LITERAL_NONE", "None")
+    monkeypatch.setenv("PYTTING_SOME_OPTIONAL_INT", "None")
+
+    assert settings.SOME_LITERAL_NONE is None
+    assert settings.SOME_OPTIONAL_INT is None
 
 
 # Test environment variable overrides - literal types
@@ -281,13 +296,13 @@ def test_env_var_overrides_custom_classes(monkeypatch):
 
 # Test environment variable overrides - no type hints
 def test_env_var_overrides_no_type_hint_simple(monkeypatch):
-    monkeypatch.setenv("PYTTING_NO_TYPE_HINT_NONE", "tests.settings")
+    monkeypatch.setenv("PYTTING_NO_TYPE_HINT_NONE", "None")
     monkeypatch.setenv("PYTTING_NO_TYPE_HINT_BOOL", "False")
     monkeypatch.setenv("PYTTING_NO_TYPE_HINT_INT", "42")
     monkeypatch.setenv("PYTTING_NO_TYPE_HINT_FLOAT", "3.14")
     monkeypatch.setenv("PYTTING_NO_TYPE_HINT_STR", "override")
 
-    assert settings.NO_TYPE_HINT_NONE == "tests.settings"
+    assert settings.NO_TYPE_HINT_NONE is None
     assert settings.NO_TYPE_HINT_BOOL is False
     assert settings.NO_TYPE_HINT_INT == 42
     assert settings.NO_TYPE_HINT_FLOAT == 3.14
@@ -306,6 +321,22 @@ def test_env_var_overrides_no_type_hint_collections(monkeypatch):
     assert settings.NO_TYPE_HINT_TUPLE == ("x", "y")
     assert settings.NO_TYPE_HINT_SET == {"x", "y"}
     assert settings.NO_TYPE_HINT_DECIMAL == Decimal("3.14")
+
+
+@pytest.mark.parametrize("value", ["42", "hello"])
+def test_env_var_override_no_type_hint_none_invalid(monkeypatch, value):
+    monkeypatch.setenv("PYTTING_NO_TYPE_HINT_NONE", value)
+    with pytest.raises(
+        SettingMisconfigured,
+        match=f"Invalid type for NO_TYPE_HINT_NONE with configured value '{value}'.\nExpected <class 'NoneType'>.",
+    ):
+        _ = settings.NO_TYPE_HINT_NONE
+
+
+def test_env_var_no_type_hint_without_default(monkeypatch):
+    monkeypatch.setenv("PYTTING_ONLY_FROM_ENV", "some_value")
+
+    assert settings.ONLY_FROM_ENV == "some_value"
 
 
 # Test complex environment variable type conversions
@@ -474,6 +505,12 @@ def test_annotation_only_setting_converted(monkeypatch):
 def test_annotation_only_setting_container_converted(monkeypatch):
     monkeypatch.setenv("PYTTING_ONLY_ANNOTATED_LIST", "[1, 2, 3]")
     assert settings.ONLY_ANNOTATED_LIST == [1, 2, 3]
+
+
+def test_annotation_only_setting_none_values():
+    assert settings.ONLY_ANNOTATED_LITERAL_NONE is None
+    assert settings.ONLY_ANNOTATED_LITERAL_NONE_OR_A is None
+    assert settings.ONLY_ANNOTATED_OPTIONAL_INT is None
 
 
 def test_annotation_only_setting_invalid_value(monkeypatch):

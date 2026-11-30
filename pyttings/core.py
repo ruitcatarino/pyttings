@@ -8,6 +8,8 @@ from pyttings.annotations import Calculated, Validated
 from pyttings.exceptions import SettingMisconfigured
 from pyttings.type_converter import convert_and_validate
 
+_MISSING = object()
+
 
 class Settings:
     CONFIGURATION_KEYS = (
@@ -119,13 +121,17 @@ class Settings:
         """Get the environment variable name for a setting."""
         return f"{self._env_prefix}{name}"
 
-    def get_env_var(self, name: str) -> Any | None:
-        """Get and convert environment variable for a setting."""
+    def get_env_var(self, name: str) -> Any:
+        """Get and convert environment variable for a setting.
+
+        Returns ``_MISSING`` when the environment variable is not set, so a
+        converted ``None`` value is not mistaken for a missing setting.
+        """
         env_var_name = self._env_var_name(name)
         value = os.getenv(env_var_name)
 
         if value is None:
-            return value
+            return _MISSING
 
         if name in self._type_hints:
             expected_type = self._type_hints[name]
@@ -166,8 +172,8 @@ class Settings:
                 )
             return self._calculate(name, calculated)
 
-        value: Any | None = self.get_env_var(name)
-        if value is not None:
+        value: Any = self.get_env_var(name)
+        if value is not _MISSING:
             return value
         if name in self.defaults:
             return self.defaults[name]

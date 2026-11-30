@@ -122,6 +122,8 @@ export PYTTING_PORT="8080"
 
 Pyttings will automatically convert `PYTTING_DEBUG` to `False` (boolean) and `PYTTING_PORT` to `8080` (integer), ensuring type consistency.
 
+The string `None` is converted to Python `None` for settings annotated with `None`, `int | None`, or `Literal[None, ...]`.
+
 A setting may also be declared with only a type annotation and no default, for example:
 
 ```python

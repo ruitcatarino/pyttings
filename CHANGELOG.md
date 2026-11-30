@@ -19,6 +19,9 @@ Types of changes:
 - Add `Calculated` for `Annotated` settings calculated from other settings with an arbitrary function; calculated settings work with any return type, are cached like other settings, cannot be set through environment variables, follow environment overrides of their inputs, and raise `SettingMisconfigured` on circular dependencies
 - Add `Validated` for `Annotated` settings checked by a function receiving the setting value; a `False` result raises `SettingMisconfigured` on eager load or first lazy access, it can be combined with `Calculated`, and `override_settings`/`Settings.override` validate overridden values before applying them
 
+### Fixed
+- Environment values that convert to `None` are no longer mistaken for missing settings, so `Literal[None, ...]`, annotation-only `None` settings, and unions such as `int | None` accept `"None"`; `None` annotations now only accept `"None"` instead of any string
+
 ## [3.0.0](https://github.com/ruitcatarino/pyttings/compare/2.3.0...3.0.0) - 27-11-2026
 ### Added
 - Add support for `Literal` type hints, including `str` and `int` literals, mixed literals, and literals nested in unions and collections

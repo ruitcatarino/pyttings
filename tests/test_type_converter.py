@@ -251,8 +251,8 @@ def test_convert_and_validate_simple_types():
     assert convert_and_validate("TEST_FLOAT", "3.14", float) == 3.14
     # Decimal
     assert convert_and_validate("TEST_DECIMAL", "3.14", Decimal) == Decimal("3.14")
-    # None - returns the string value
-    assert convert_and_validate("TEST_NONE", "null", types.NoneType) == "null"
+    # None - only accepts its string representation
+    assert convert_and_validate("TEST_NONE", "None", types.NoneType) is None
 
 
 def test_convert_and_validate_failures():
@@ -273,6 +273,10 @@ def test_convert_and_validate_failures():
     # Invalid decimal (raises decimal.InvalidOperation, an ArithmeticError)
     with pytest.raises(SettingMisconfigured):
         convert_and_validate("TEST_DECIMAL", "abc", Decimal)
+
+    # None does not accept arbitrary strings
+    with pytest.raises(SettingMisconfigured, match="Invalid type for TEST_NONE"):
+        convert_and_validate("TEST_NONE", "null", types.NoneType)
 
 
 def test_convert_and_validate_containers():
@@ -390,8 +394,9 @@ def test_convert_and_validate_union_types():
     ):
         convert_and_validate("TEST_UNION", "xyz", Union[int, float])
 
-    # Optional[int] must not accept arbitrary strings
+    # Optional[int] accepts None and must not accept arbitrary strings
     assert convert_and_validate("TEST_UNION", "42", Optional[int]) == 42
+    assert convert_and_validate("TEST_UNION", "None", Optional[int]) is None
     with pytest.raises(SettingMisconfigured):
         convert_and_validate("TEST_UNION", "abc", Optional[int])
 

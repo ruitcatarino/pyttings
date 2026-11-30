@@ -9,6 +9,9 @@ from tests.utils import ListOfInts, MultipleArgsCustomClass
 # Annotation-only settings (no default; supplied via environment variables)
 ONLY_ANNOTATED_INT: Annotated[int, Validated(lambda value: value > 0)]
 ONLY_ANNOTATED_LIST: list[int]
+ONLY_ANNOTATED_LITERAL_NONE: Literal[None]
+ONLY_ANNOTATED_LITERAL_NONE_OR_A: Literal[None, "a"]
+ONLY_ANNOTATED_OPTIONAL_INT: int | None
 
 
 # Calculated settings (derived from other settings)
@@ -51,6 +54,8 @@ SOME_UNION_TYPE: dict | str = "some_str"
 SOME_LITERAL: Literal["debug", "info", "warning"] = "info"
 SOME_LITERAL_INT: Literal[1, 2, 3] = 1
 SOME_LITERAL_MIXED: Literal["1", 2] = "1"
+SOME_LITERAL_NONE: Literal[None, "a"] = "a"
+SOME_OPTIONAL_INT: int | None = 1
 SOME_STRICT_DICT: dict[str, str] = {"a": "b", "c": "d"}
 SOME_STRICT_LIST: list[str] = ["a", "b", "c"]
 SOME_CUSTOM_CLASS: ListOfInts = ListOfInts([1, 2, 3])
