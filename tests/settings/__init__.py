@@ -1,4 +1,4 @@
-# tests/settings.py
+# tests/settings/__init__.py
 from decimal import Decimal
 from typing import Annotated, Literal
 

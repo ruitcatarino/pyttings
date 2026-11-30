@@ -2,9 +2,11 @@ from decimal import Decimal
 
 import pytest
 
-from pyttings import settings
+from pyttings import settings, typed_settings
 from pyttings.core import Settings
 from pyttings.exceptions import SettingMisconfigured
+from tests import settings as settings_module
+from tests.settings import typed_compatible, typed_incompatible
 from tests.utils import ListOfInts, MultipleArgsCustomClass
 
 
@@ -136,7 +138,7 @@ def test_calculated_setting_cannot_be_set_from_env(monkeypatch):
 
 
 def test_calculated_setting_circular(monkeypatch):
-    monkeypatch.setenv("PYTTING_SETTINGS_MODULE", "tests.circular_settings")
+    monkeypatch.setenv("PYTTING_SETTINGS_MODULE", "tests.settings.circular")
 
     with pytest.raises(
         SettingMisconfigured,
@@ -588,9 +590,6 @@ def test_env_var_type_conversion_strict_custom_class_invalid_list_eager(monkeypa
 
 # Test typed_settings returns the settings object typed as the settings module
 def test_typed_settings_returns_settings(monkeypatch):
-    import tests.settings as settings_module
-    from pyttings import typed_settings
-
     monkeypatch.setenv("PYTTING_PORT", "9000")
     typed = typed_settings(settings_module)
     assert typed is settings
@@ -598,31 +597,17 @@ def test_typed_settings_returns_settings(monkeypatch):
     assert typed.PORT == 9000
 
 
-# Test typed_settings accepts a different module whose settings all exist
+# Test typed_settings accepts settings declared with values and annotations
 def test_typed_settings_compatible_module():
-    from types import ModuleType
-
-    from pyttings import typed_settings
-
-    other_module = ModuleType("other.settings")
-    other_module.DEBUG = False  # type: ignore[attr-defined]
-    other_module.PORT = 1  # type: ignore[attr-defined]
-    assert typed_settings(other_module) is settings
+    assert typed_settings(typed_compatible) is settings
 
 
-# Test typed_settings rejects a module declaring settings that are not loaded
+# Test typed_settings rejects unknown settings declared with values and annotations
 def test_typed_settings_incompatible_module():
-    from types import ModuleType
-
-    from pyttings import typed_settings
-
-    other_module = ModuleType("other.settings")
-    other_module.DEBUG = False  # type: ignore[attr-defined]
-    other_module.UNKNOWN_B = 1  # type: ignore[attr-defined]
-    other_module.UNKNOWN_A = 1  # type: ignore[attr-defined]
     with pytest.raises(
         ValueError,
-        match="received module 'other.settings' declaring settings missing from "
-        "'tests.settings': UNKNOWN_A, UNKNOWN_B.",
+        match="received module 'tests.settings.typed_incompatible' declaring "
+        "settings missing from 'tests.settings': UNKNOWN_ANNOTATION_A, "
+        "UNKNOWN_ANNOTATION_B, UNKNOWN_ATTRIBUTE.",
     ):
-        typed_settings(other_module)
+        typed_settings(typed_incompatible)

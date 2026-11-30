@@ -1,4 +1,4 @@
-# tests/circular_settings.py
+# tests/settings/circular.py
 from typing import Annotated
 
 from pyttings import Settings

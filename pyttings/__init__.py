@@ -24,8 +24,13 @@ def typed_settings(module: _ModuleT) -> _ModuleT:
     but it can differ (e.g. tests using their own settings module) as long as
     every setting it declares also exists in the configured module.
     """
-    declared = {key for key in dir(module) if key.isupper()}
-    missing = sorted(declared - settings.defaults.keys())
+    annotations = getattr(module, "__annotations__", {})
+    declared = {name for name in (*dir(module), *annotations) if name.isupper()}
+    configured_annotations = getattr(settings._module, "__annotations__", {})
+    configured = set(settings.defaults) | {
+        name for name in configured_annotations if name.isupper()
+    }
+    missing = sorted(declared - configured)
     if missing:
         raise ValueError(
             f"typed_settings() received module '{module.__name__}' declaring "
