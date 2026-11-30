@@ -4,7 +4,7 @@ from contextlib import contextmanager, suppress
 from functools import cached_property
 from typing import Any, Iterator, get_type_hints
 
-from pyttings.annotations import Calculated
+from pyttings.annotations import Calculated, Validated
 from pyttings.exceptions import SettingMisconfigured
 from pyttings.type_converter import convert_and_validate
 
@@ -77,6 +77,18 @@ class Settings:
         return calculated
 
     @cached_property
+    def _validated_settings(self) -> dict[str, Validated]:
+        """Get settings annotated with a validation function."""
+        validated = {}
+        for name, hint in self._annotated_type_hints.items():
+            if not name.isupper():
+                continue
+            metadata = Validated.from_annotated(hint)
+            if metadata is not None:
+                validated[name] = metadata
+        return validated
+
+    @cached_property
     def _annotation_only_settings(self) -> set[str]:
         """Get settings declared with a type annotation but no default value."""
         return {
@@ -99,6 +111,8 @@ class Settings:
             settings[name] = self.load_setting(name)
         for name in sorted(self._calculated_settings):
             settings[name] = self.load_setting(name)
+        for name in sorted(self._validated_settings):
+            self._validate(name, settings[name])
         return settings
 
     def _env_var_name(self, name: str) -> str:
@@ -134,6 +148,12 @@ class Settings:
         finally:
             self._calculating.pop()
 
+    def _validate(self, name: str, value: Any) -> None:
+        """Validate a setting, raising if its validation function returns False."""
+        validated = self._validated_settings.get(name)
+        if validated is not None and not validated(value):
+            raise SettingMisconfigured(f"Setting {name} is misconfigured.")
+
     def load_setting(self, name: str) -> Any:
         """Load a single setting, computing calculated ones from other settings."""
         calculated = self._calculated_settings.get(name)
@@ -165,8 +185,11 @@ class Settings:
         """Temporarily override setting values, restoring them on exit.
 
         Calculated settings that are not overridden are recomputed from the
-        overridden values the next time they are accessed.
+        overridden values the next time they are accessed. Validated settings
+        are checked before the overrides are applied.
         """
+        for name, value in overrides.items():
+            self._validate(name, value)
         previous = self._cache
         self._cache = {**previous, **overrides}
         for name in self._calculated_settings:
@@ -179,5 +202,7 @@ class Settings:
 
     def __getattr__(self, name: str) -> Any:
         if name not in self._cache:
-            self._cache[name] = self.load_setting(name)
+            value = self.load_setting(name)
+            self._validate(name, value)
+            self._cache[name] = value
         return self._cache[name]

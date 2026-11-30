@@ -138,6 +138,70 @@ def test_calculated_setting_circular(monkeypatch):
         _ = Settings()
 
 
+# Test validated settings
+def test_validated_setting_passes():
+    assert settings.PORT == 8000
+    assert settings.ONLY_ANNOTATED_INT == 42
+
+
+def test_validated_setting_is_cached(monkeypatch):
+    from unittest.mock import Mock
+
+    validator = Mock(return_value=True)
+    monkeypatch.setattr(settings._validated_settings["PORT"], "func", validator)
+
+    assert settings.PORT == 8000
+    assert settings.PORT == 8000
+    validator.assert_called_once_with(8000)
+
+
+def test_validated_setting_fails_eager(monkeypatch):
+    monkeypatch.setenv("PYTTING_PORT", "70000")
+
+    with pytest.raises(SettingMisconfigured, match="Setting PORT is misconfigured."):
+        _ = Settings()
+
+
+def test_validated_setting_fails_lazy(monkeypatch):
+    monkeypatch.setenv("PYTTING_PORT", "70000")
+    lazy_settings = Settings(lazy_load=True)
+
+    with pytest.raises(SettingMisconfigured, match="Setting PORT is misconfigured."):
+        _ = lazy_settings.PORT
+
+
+def test_calculated_setting_is_validated():
+    assert settings.DOUBLE_PORT == 16000
+
+
+def test_calculated_setting_validation_fails_eager(monkeypatch):
+    monkeypatch.setenv("PYTTING_PORT", "40000")
+
+    with pytest.raises(
+        SettingMisconfigured, match="Setting DOUBLE_PORT is misconfigured."
+    ):
+        _ = Settings()
+
+
+def test_calculated_setting_validation_fails_lazy(monkeypatch):
+    monkeypatch.setenv("PYTTING_PORT", "40000")
+    lazy_settings = Settings(lazy_load=True)
+
+    with pytest.raises(
+        SettingMisconfigured, match="Setting DOUBLE_PORT is misconfigured."
+    ):
+        _ = lazy_settings.DOUBLE_PORT
+
+
+def test_validated_annotation_only_setting_fails(monkeypatch):
+    monkeypatch.setenv("PYTTING_ONLY_ANNOTATED_INT", "-1")
+
+    with pytest.raises(
+        SettingMisconfigured, match="Setting ONLY_ANNOTATED_INT is misconfigured."
+    ):
+        _ = Settings()
+
+
 def test_settings_no_type_hints_collections():
     assert settings.NO_TYPE_HINT_DICT == {"a": "b", "c": "d"}
     assert settings.NO_TYPE_HINT_LIST == ["a", "b", "c"]

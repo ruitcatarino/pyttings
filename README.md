@@ -15,6 +15,7 @@ Lightweight Python settings management with namespacing and modular files. Inspi
 - **Collection Type Validation**: Ensures list, tuple, set, and dict elements match expected types.
 - **Custom Class Parsers**: Use a `__pyttings_convert__` method (or a custom-defined method) to parse settings into custom objects, configurable via `PYTTING_CUSTOM_CLASS_METHOD_NAME`.
 - **Calculated Settings**: Derive a setting from other settings with the `Calculated` annotation; calculated settings cannot be set through environment variables.
+- **Validated Settings**: Check a setting with the `Validated` annotation and raise `SettingMisconfigured` when the check fails.
 - **Test Overrides**: Temporarily override settings with an `override_settings` decorator or context manager.
 
  - **Eager Loading by Default**: Settings load eagerly on import; enable lazy loading with `PYTTING_LAZY_LOAD`.
@@ -252,11 +253,40 @@ settings.FEATURE_ENABLED  # False  (enabled, but debug is on)
 settings.ADJUSTED_PORT    # 9000   (8000 + 1000 in debug)
 ```
 
-The function runs once — at startup with eager loading, or on first access with lazy loading — and the result is cached like any other setting. The annotated type is the real type, so `settings.IMAGES_URL` is a `str`, `settings.FEATURE_ENABLED` is a `bool`, and `settings.ADJUSTED_PORT` is an `int`, both at runtime and for type checkers.
+The function runs once, at startup with eager loading or on first access with lazy loading, and the result is cached like any other setting. The annotated type is the real type, so `settings.IMAGES_URL` is a `str`, `settings.FEATURE_ENABLED` is a `bool`, and `settings.ADJUSTED_PORT` is an `int`, both at runtime and for type checkers.
 
 Calculated settings are read-only: setting `PYTTING_IMAGES_URL` raises `SettingMisconfigured`. Circular dependencies are reported with the dependency chain.
 
+A setting can be both calculated and validated by including both annotations; the calculated value is validated when it is loaded or first accessed.
+
 Overrides applied with `override_settings` are taken into account: a calculated setting is recomputed from the overridden values the next time it is accessed, unless it is overridden explicitly.
+
+### Validated Settings
+
+Mark a setting with `Validated` inside a `typing.Annotated` hint to check its value. The function receives the value and returns `True` when the setting is correctly configured; returning `False` raises `SettingMisconfigured`:
+
+```python
+# myapp/settings.py
+from typing import Annotated
+
+from pyttings.annotations import Validated
+
+
+def valid_port(port: int) -> bool:
+    return 0 < port < 65536
+
+
+PORT: Annotated[int, Validated(valid_port)] = 8000
+SECRET_KEY: Annotated[str, Validated(lambda key: len(key) >= 3)] = "secret"
+```
+
+```python
+settings.PORT  # 8000
+```
+
+Validation runs once, at startup with eager loading or on first access with lazy loading. If `PYTTING_PORT=70000`, Pyttings raises `SettingMisconfigured: Setting PORT is misconfigured.`
+
+Overrides applied with `override_settings` are validated too: overriding a validated setting with an invalid value raises `SettingMisconfigured` before the override is applied.
 
 ## Strict Type Enforcement & `SettingMisconfigured`
 

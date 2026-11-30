@@ -5,6 +5,7 @@ import pytest
 
 from pyttings import override_settings, settings, typed_settings
 from pyttings.core import Settings
+from pyttings.exceptions import SettingMisconfigured
 from tests import settings as settings_module
 
 
@@ -85,6 +86,19 @@ def test_override_recomputes_calculated_settings():
     with override_settings(IMAGES_HOST="cdn.example.com", IMAGES_PATH="/media"):
         assert settings.IMAGES_URL == "cdn.example.com/media"
     assert settings.IMAGES_URL == "localhost/images"
+
+
+def test_override_validated_setting():
+    with override_settings(PORT=9000):
+        assert settings.PORT == 9000
+    assert settings.PORT == 8000
+
+
+def test_invalid_override_of_validated_setting_raises():
+    with pytest.raises(SettingMisconfigured, match="Setting PORT is misconfigured."):
+        with override_settings(PORT=70000):
+            pass
+    assert settings.PORT == 8000
 
 
 def test_override_calculated_setting_explicitly():

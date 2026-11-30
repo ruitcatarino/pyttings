@@ -3,11 +3,11 @@ from decimal import Decimal
 from typing import Annotated, Literal
 
 from pyttings import Settings
-from pyttings.annotations import Calculated
+from pyttings.annotations import Calculated, Validated
 from tests.utils import ListOfInts, MultipleArgsCustomClass
 
 # Annotation-only settings (no default; supplied via environment variables)
-ONLY_ANNOTATED_INT: int
+ONLY_ANNOTATED_INT: Annotated[int, Validated(lambda value: value > 0)]
 ONLY_ANNOTATED_LIST: list[int]
 
 
@@ -25,13 +25,21 @@ IMAGES_PATH: str = "/images"
 IMAGES_URL: Annotated[str, Calculated(lambda s: f"{s.IMAGES_HOST}{s.IMAGES_PATH}")]
 IMAGES_PORT: Annotated[int, Calculated(images_port)]
 DEBUG_DISABLED: Annotated[bool, Calculated(debug_disabled)]
+DOUBLE_PORT: Annotated[
+    int, Calculated(lambda s: s.PORT * 2), Validated(lambda port: port < 65536)
+]
+
+
+# Validated settings
+def valid_port(port: int) -> bool:
+    return 0 < port < 65536
 
 
 # Type hinted settings
 NONE_VALUE: None = None
 DEBUG: bool = True
 ENABLE_FEATURE: bool = False
-PORT: int = 8000
+PORT: Annotated[int, Validated(valid_port)] = 8000
 DATABASE_URL: str = "sqlite:///db.sqlite3"
 SECRET_KEY: str = "my-secret-key"
 SOME_DICT: dict = {"a": "b", "c": "d"}
