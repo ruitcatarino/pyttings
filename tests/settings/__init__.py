@@ -31,6 +31,7 @@ DEBUG_DISABLED: Annotated[bool, Calculated(debug_disabled)]
 DOUBLE_PORT: Annotated[
     int, Calculated(lambda s: s.PORT * 2), Validated(lambda port: port < 65536)
 ]
+QUAD_PORT: Annotated[int, Calculated(lambda s: s.DOUBLE_PORT * 2)]
 
 
 # Validated settings

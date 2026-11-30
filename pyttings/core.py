@@ -26,7 +26,7 @@ class Settings:
         self._calculating: list[str] = []
         self._cache: dict[str, Any] = {}
         if not lazy_load:
-            self._cache = self.load_settings()
+            self.load_settings()
 
     def _load_settings_module(self) -> str:
         """Get the settings module name from environment variable."""
@@ -102,20 +102,25 @@ class Settings:
         }
 
     def load_settings(self) -> dict[str, Any]:
-        """Load all settings from environment variables that match the prefix."""
-        settings = self.defaults | {
-            setting: self.load_setting(setting)
-            for name in os.environ
-            if name.startswith(self._env_prefix) and name not in self.CONFIGURATION_KEYS
-            for setting in (name.removeprefix(self._env_prefix),)
-        }
+        """Load all settings from environment variables that match the prefix.
+
+        Values are cached in place as they are loaded, so calculated settings
+        reading other settings reuse already computed values instead of
+        computing them again.
+        """
+        for name in os.environ:
+            if (
+                name.startswith(self._env_prefix)
+                and name not in self.CONFIGURATION_KEYS
+            ):
+                self._get_setting(name.removeprefix(self._env_prefix))
+        for name in self.defaults:
+            self._get_setting(name)
         for name in sorted(self._annotation_only_settings):
-            settings[name] = self.load_setting(name)
+            self._get_setting(name)
         for name in sorted(self._calculated_settings):
-            settings[name] = self.load_setting(name)
-        for name in sorted(self._validated_settings):
-            self._validate(name, settings[name])
-        return settings
+            self._get_setting(name)
+        return self._cache
 
     def _env_var_name(self, name: str) -> str:
         """Get the environment variable name for a setting."""
@@ -206,9 +211,13 @@ class Settings:
         finally:
             self._cache = previous
 
-    def __getattr__(self, name: str) -> Any:
+    def _get_setting(self, name: str) -> Any:
+        """Get a setting, loading and validating it only once."""
         if name not in self._cache:
             value = self.load_setting(name)
             self._validate(name, value)
             self._cache[name] = value
         return self._cache[name]
+
+    def __getattr__(self, name: str) -> Any:
+        return self._get_setting(name)

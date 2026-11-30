@@ -20,6 +20,7 @@ Types of changes:
 - Add `Validated` for `Annotated` settings checked by a function receiving the setting value; a `False` result raises `SettingMisconfigured` on eager load or first lazy access, it can be combined with `Calculated`, and `override_settings`/`Settings.override` validate overridden values before applying them
 
 ### Fixed
+- Eager loading now fills the settings cache in place, so calculated settings that read other calculated settings, and validators on settings read by calculated settings, run only once as documented
 - `typed_settings()` now considers annotation-only declarations from both module attributes and annotations, accepting valid annotation-only and calculated settings while rejecting unknown annotation-only settings instead of failing later on attribute access
 - Environment values that convert to `None` are no longer mistaken for missing settings, so `Literal[None, ...]`, annotation-only `None` settings, and unions such as `int | None` accept `"None"`; `None` annotations now only accept `"None"` instead of any string
 

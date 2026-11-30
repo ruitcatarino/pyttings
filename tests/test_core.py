@@ -116,6 +116,31 @@ def test_calculated_setting_is_cached(monkeypatch):
     assert counting.call_count == 1
 
 
+def test_calculated_setting_used_by_another_runs_once(monkeypatch):
+    from unittest.mock import Mock
+
+    double_port = Mock(wraps=settings._calculated_settings["DOUBLE_PORT"].func)
+    monkeypatch.setattr(
+        settings._calculated_settings["DOUBLE_PORT"], "func", double_port
+    )
+
+    settings.load_settings()
+
+    double_port.assert_called_once()
+    assert settings.QUAD_PORT == settings.DOUBLE_PORT * 2
+
+
+def test_validated_setting_read_by_calculated_runs_once(monkeypatch):
+    from unittest.mock import Mock
+
+    validator = Mock(return_value=True)
+    monkeypatch.setattr(settings._validated_settings["PORT"], "func", validator)
+
+    settings.load_settings()
+
+    validator.assert_called_once_with(8000)
+
+
 def test_calculated_setting_uses_env_overrides(monkeypatch):
     monkeypatch.setenv("PYTTING_IMAGES_HOST", "cdn.example.com")
     monkeypatch.setenv("PYTTING_IMAGES_PATH", "/media")
