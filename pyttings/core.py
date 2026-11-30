@@ -4,6 +4,7 @@ from contextlib import contextmanager, suppress
 from functools import cached_property
 from typing import Any, Iterator, get_type_hints
 
+from pyttings.annotations import Calculated
 from pyttings.exceptions import SettingMisconfigured
 from pyttings.type_converter import convert_and_validate
 
@@ -20,7 +21,10 @@ class Settings:
         """Initialize the settings manager."""
         self._settings_module: str = self._load_settings_module()
         self._env_prefix: str = os.getenv("PYTTING_ENV_PREFIX", "PYTTING_")
-        self._cache: dict[str, Any] = {} if lazy_load else self.load_settings()
+        self._calculating: list[str] = []
+        self._cache: dict[str, Any] = {}
+        if not lazy_load:
+            self._cache = self.load_settings()
 
     def _load_settings_module(self) -> str:
         """Get the settings module name from environment variable."""
@@ -45,6 +49,13 @@ class Settings:
         return {}
 
     @cached_property
+    def _annotated_type_hints(self) -> dict[str, Any]:
+        """Get type hints including ``Annotated`` metadata."""
+        with suppress(ImportError, ValueError, TypeError):
+            return get_type_hints(self._module, include_extras=True)
+        return {}
+
+    @cached_property
     def defaults(self) -> dict[str, Any]:
         """Get all uppercase attributes from the settings module as defaults."""
         return {
@@ -54,12 +65,26 @@ class Settings:
         }
 
     @cached_property
+    def _calculated_settings(self) -> dict[str, Calculated]:
+        """Get settings annotated as calculated from other settings."""
+        calculated = {}
+        for name, hint in self._annotated_type_hints.items():
+            if not name.isupper():
+                continue
+            metadata = Calculated.from_annotated(hint)
+            if metadata is not None:
+                calculated[name] = metadata
+        return calculated
+
+    @cached_property
     def _annotation_only_settings(self) -> set[str]:
         """Get settings declared with a type annotation but no default value."""
         return {
             name
             for name in self._type_hints
-            if name.isupper() and name not in self.defaults
+            if name.isupper()
+            and name not in self.defaults
+            and name not in self._calculated_settings
         }
 
     def load_settings(self) -> dict[str, Any]:
@@ -72,11 +97,17 @@ class Settings:
         }
         for name in sorted(self._annotation_only_settings):
             settings[name] = self.load_setting(name)
+        for name in sorted(self._calculated_settings):
+            settings[name] = self.load_setting(name)
         return settings
+
+    def _env_var_name(self, name: str) -> str:
+        """Get the environment variable name for a setting."""
+        return f"{self._env_prefix}{name}"
 
     def get_env_var(self, name: str) -> Any | None:
         """Get and convert environment variable for a setting."""
-        env_var_name = f"{self._env_prefix}{name}"
+        env_var_name = self._env_var_name(name)
         value = os.getenv(env_var_name)
 
         if value is None:
@@ -91,8 +122,30 @@ class Settings:
 
         return convert_and_validate(name, value, expected_type)
 
+    def _calculate(self, name: str, calculated: Calculated) -> Any:
+        """Compute a calculated setting, guarding against circular references."""
+        if name in self._calculating:
+            chain = " -> ".join((*self._calculating, name))
+            raise SettingMisconfigured(f"Circular calculated setting: {chain}.")
+
+        self._calculating.append(name)
+        try:
+            return calculated(self)
+        finally:
+            self._calculating.pop()
+
     def load_setting(self, name: str) -> Any:
-        """Load a single setting from environment variable defaulting to the default."""
+        """Load a single setting, computing calculated ones from other settings."""
+        calculated = self._calculated_settings.get(name)
+        if calculated is not None:
+            env_var_name = self._env_var_name(name)
+            if os.getenv(env_var_name) is not None:
+                raise SettingMisconfigured(
+                    f"Cannot set calculated setting {name} from {env_var_name}; "
+                    f"it is derived from other settings."
+                )
+            return self._calculate(name, calculated)
+
         value: Any | None = self.get_env_var(name)
         if value is not None:
             return value
@@ -101,7 +154,7 @@ class Settings:
         if name in self._annotation_only_settings:
             raise SettingMisconfigured(
                 f"Missing required setting: {name} "
-                f"(set {self._env_prefix}{name} or define a default)."
+                f"(set {self._env_var_name(name)} or define a default)."
             )
         raise AttributeError(
             f"'{self.__class__.__name__}' object has no attribute '{name}'"
@@ -109,9 +162,16 @@ class Settings:
 
     @contextmanager
     def override(self, **overrides: Any) -> Iterator["Settings"]:
-        """Temporarily override setting values, restoring them on exit."""
+        """Temporarily override setting values, restoring them on exit.
+
+        Calculated settings that are not overridden are recomputed from the
+        overridden values the next time they are accessed.
+        """
         previous = self._cache
         self._cache = {**previous, **overrides}
+        for name in self._calculated_settings:
+            if name not in overrides:
+                self._cache.pop(name, None)
         try:
             yield self
         finally:

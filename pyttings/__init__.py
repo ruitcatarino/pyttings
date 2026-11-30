@@ -35,4 +35,9 @@ def typed_settings(module: _ModuleT) -> _ModuleT:
     return cast(_ModuleT, settings)
 
 
-__all__ = ["override_settings", "settings", "typed_settings"]
+__all__ = [
+    "Settings",
+    "override_settings",
+    "settings",
+    "typed_settings",
+]

@@ -1,12 +1,30 @@
 # tests/settings.py
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
+from pyttings import Settings
+from pyttings.annotations import Calculated
 from tests.utils import ListOfInts, MultipleArgsCustomClass
 
 # Annotation-only settings (no default; supplied via environment variables)
 ONLY_ANNOTATED_INT: int
 ONLY_ANNOTATED_LIST: list[int]
+
+
+# Calculated settings (derived from other settings)
+def images_port(settings: Settings) -> int:
+    return settings.PORT
+
+
+def debug_disabled(settings: Settings) -> bool:
+    return not settings.DEBUG
+
+
+IMAGES_HOST: str = "localhost"
+IMAGES_PATH: str = "/images"
+IMAGES_URL: Annotated[str, Calculated(lambda s: f"{s.IMAGES_HOST}{s.IMAGES_PATH}")]
+IMAGES_PORT: Annotated[int, Calculated(images_port)]
+DEBUG_DISABLED: Annotated[bool, Calculated(debug_disabled)]
 
 
 # Type hinted settings

@@ -14,6 +14,7 @@ Lightweight Python settings management with namespacing and modular files. Inspi
 - **Literal Type Support**: Restricts a setting to a fixed set of allowed values (e.g. strings or integers).
 - **Collection Type Validation**: Ensures list, tuple, set, and dict elements match expected types.
 - **Custom Class Parsers**: Use a `__pyttings_convert__` method (or a custom-defined method) to parse settings into custom objects, configurable via `PYTTING_CUSTOM_CLASS_METHOD_NAME`.
+- **Calculated Settings**: Derive a setting from other settings with the `Calculated` annotation; calculated settings cannot be set through environment variables.
 - **Test Overrides**: Temporarily override settings with an `override_settings` decorator or context manager.
 
  - **Eager Loading by Default**: Settings load eagerly on import; enable lazy loading with `PYTTING_LAZY_LOAD`.
@@ -211,6 +212,51 @@ export PYTTING_SOME_MULTIPLE_CUSTOM_CLASS='{"int_value": 3, "str_value": "2", "v
 ```
 
 Pyttings will correctly parse the value into an instance of `MultipleArgsCustomClass` using the `__pyttings_convert__` method.
+
+### Calculated Settings
+
+Some settings are not meant to be configured directly but derived from others. Mark them with `Calculated` inside a `typing.Annotated` hint and give them a function that receives the settings object. Use a lambda for simple expressions and a named function for custom logic:
+
+```python
+# myapp/settings.py
+from typing import Annotated
+
+from pyttings import Settings
+from pyttings.annotations import Calculated
+
+
+def feature_enabled(settings: Settings) -> bool:
+    return settings.ENABLE_FEATURE and not settings.DEBUG
+
+
+def adjusted_port(settings: Settings) -> int:
+    return settings.PORT + 1000 if settings.DEBUG else settings.PORT - 1000
+
+
+IMAGES_HOST: str = "localhost"
+IMAGES_PATH: str = "/images"
+PORT: int = 8000
+DEBUG: bool = True
+ENABLE_FEATURE: bool = True
+
+IMAGES_URL: Annotated[
+    str, Calculated(lambda s: f"https://{s.IMAGES_HOST}{s.IMAGES_PATH}")
+]
+FEATURE_ENABLED: Annotated[bool, Calculated(feature_enabled)]
+ADJUSTED_PORT: Annotated[int, Calculated(adjusted_port)]
+```
+
+```python
+settings.IMAGES_URL       # "https://localhost/images"
+settings.FEATURE_ENABLED  # False  (enabled, but debug is on)
+settings.ADJUSTED_PORT    # 9000   (8000 + 1000 in debug)
+```
+
+The function runs once — at startup with eager loading, or on first access with lazy loading — and the result is cached like any other setting. The annotated type is the real type, so `settings.IMAGES_URL` is a `str`, `settings.FEATURE_ENABLED` is a `bool`, and `settings.ADJUSTED_PORT` is an `int`, both at runtime and for type checkers.
+
+Calculated settings are read-only: setting `PYTTING_IMAGES_URL` raises `SettingMisconfigured`. Circular dependencies are reported with the dependency chain.
+
+Overrides applied with `override_settings` are taken into account: a calculated setting is recomputed from the overridden values the next time it is accessed, unless it is overridden explicitly.
 
 ## Strict Type Enforcement & `SettingMisconfigured`
 

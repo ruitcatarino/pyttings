@@ -79,6 +79,20 @@ def test_settings_override_method_lazy():
     assert lazy_settings.DEBUG is True
 
 
+def test_override_recomputes_calculated_settings():
+    assert settings.IMAGES_URL == "localhost/images"
+
+    with override_settings(IMAGES_HOST="cdn.example.com", IMAGES_PATH="/media"):
+        assert settings.IMAGES_URL == "cdn.example.com/media"
+    assert settings.IMAGES_URL == "localhost/images"
+
+
+def test_override_calculated_setting_explicitly():
+    with override_settings(IMAGES_URL="explicit"):
+        assert settings.IMAGES_URL == "explicit"
+    assert settings.IMAGES_URL == "localhost/images"
+
+
 def test_class_decorator_wraps_tests_and_setup_teardown():
     @override_settings(DEBUG=False)
     class Example:

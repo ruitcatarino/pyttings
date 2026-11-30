@@ -15,6 +15,8 @@ Types of changes:
 
 
 ## [Unreleased](https://github.com/ruitcatarino/pyttings/compare/3.0.0...HEAD)
+### Added
+- Add `Calculated` for `Annotated` settings calculated from other settings with an arbitrary function; calculated settings work with any return type, are cached like other settings, cannot be set through environment variables, follow environment overrides of their inputs, and raise `SettingMisconfigured` on circular dependencies
 
 ## [3.0.0](https://github.com/ruitcatarino/pyttings/compare/2.3.0...3.0.0) - 27-11-2026
 ### Added

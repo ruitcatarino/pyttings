@@ -86,6 +86,58 @@ def test_settings_no_type_hints():
     assert settings.NO_TYPE_HINT_STR == "a"
 
 
+# Test calculated settings
+def test_calculated_setting():
+    assert settings.IMAGES_URL == f"{settings.IMAGES_HOST}{settings.IMAGES_PATH}"
+
+
+def test_calculated_setting_custom_function_type():
+    assert settings.IMAGES_PORT == 8000
+    assert settings.DEBUG_DISABLED is False
+
+
+def test_calculated_setting_is_cached(monkeypatch):
+    from unittest.mock import Mock
+
+    counting = Mock(side_effect=lambda s: f"{s.IMAGES_HOST}{s.IMAGES_PATH}")
+    monkeypatch.setattr(settings._calculated_settings["IMAGES_URL"], "func", counting)
+
+    assert settings.IMAGES_URL == "localhost/images"
+    assert settings.IMAGES_URL == "localhost/images"
+    assert counting.call_count == 1
+
+
+def test_calculated_setting_uses_env_overrides(monkeypatch):
+    monkeypatch.setenv("PYTTING_IMAGES_HOST", "cdn.example.com")
+    monkeypatch.setenv("PYTTING_IMAGES_PATH", "/media")
+    monkeypatch.setenv("PYTTING_PORT", "9000")
+    monkeypatch.setenv("PYTTING_DEBUG", "False")
+
+    assert settings.IMAGES_URL == "cdn.example.com/media"
+    assert settings.IMAGES_PORT == 9000
+    assert settings.DEBUG_DISABLED is True
+
+
+def test_calculated_setting_cannot_be_set_from_env(monkeypatch):
+    monkeypatch.setenv("PYTTING_IMAGES_URL", "http://example.com/images")
+
+    with pytest.raises(
+        SettingMisconfigured,
+        match="Cannot set calculated setting IMAGES_URL from PYTTING_IMAGES_URL",
+    ):
+        _ = Settings()
+
+
+def test_calculated_setting_circular(monkeypatch):
+    monkeypatch.setenv("PYTTING_SETTINGS_MODULE", "tests.circular_settings")
+
+    with pytest.raises(
+        SettingMisconfigured,
+        match="Circular calculated setting: LOOP_A -> LOOP_B -> LOOP_A",
+    ):
+        _ = Settings()
+
+
 def test_settings_no_type_hints_collections():
     assert settings.NO_TYPE_HINT_DICT == {"a": "b", "c": "d"}
     assert settings.NO_TYPE_HINT_LIST == ["a", "b", "c"]
@@ -394,7 +446,9 @@ def test_annotation_only_setting_missing_lazy(monkeypatch):
 def test_settings_eager_loading():
     eager_settings = Settings(lazy_load=False)
     assert eager_settings._cache.keys() == (
-        eager_settings.defaults.keys() | eager_settings._annotation_only_settings
+        eager_settings.defaults.keys()
+        | eager_settings._annotation_only_settings
+        | eager_settings._calculated_settings.keys()
     )
 
 
